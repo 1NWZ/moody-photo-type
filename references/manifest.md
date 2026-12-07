@@ -21,16 +21,8 @@ python3 scripts/render_batch.py /path/to/batch.json --output /path/to/rendered
 
 EXIF 方向会规范化，输出不会复制原始 EXIF。输入应为 sRGB JPG/PNG；如为 HEIC、RAW 或非 sRGB，先使用宿主的可靠图像工具转换并检查颜色。转换是格式预处理，不代表完成调色。
 
-## 主体在文字前面（有字成片必需）
+## 文字叠加与尺寸验收
 
-每个有文字的 item 必须指定 `foreground_mask` 路径（这是本 skill 的交付要求；通用脚本本身仍接受无蒙版输入），读取为灰度蒙版。尺寸必须等于最终输出画布；黑=背景，白=主体。模型先在最终裁切的无字图上分割或描边，再输入排版脚本。脚本先计算文字居中位置，再用 `文字透明度 × (1 - 主体蒙版)` 合成，主体始终来自原始无字图。记录遮挡前 text_bounds_before_occlusion 与 occluded_text_pixels，便于检查。
+文字直接叠在调色后的照片上，可以覆盖画面主体。配置只需提供照片路径和文案等常规字段。复用旧批次 JSON 时，移除各项中的 `foreground_mask`。
 
-若需按经过视觉核对的轮廓生成蒙版，JSON 格式为 `{"size":[1080,1440],"polygons":[[[0.3,0.4],[0.5,0.3],[0.6,0.7]]]}`；示例仅解释结构，不是主体轮廓。坐标为最终画布的归一化位置。主体轮廓需包含足够控制点，不要用示例三角形处理照片。
-
-```bash
-python3 scripts/build_mask.py /path/to/contours.json --output /path/to/subject-mask.png
-```
-
-蒙版边缘外扩约 1 px，轻微柔化。放大检查文字交界处有无白边、漏字或不合理缺口。
-
-文字尺寸验收公式：若遮挡前包围盒为 `[l,t,r,b]`，则宽占比为 `(r-l)/画布宽`，高占比为 `(b-t)/画布高`。分别须为 0.35–0.65、0.30–0.60；无字时包围盒为空且免检。不要用 `occluded_text_pixels` 反推尺寸。
+从 `layout.json` 的 `text_bounds_before_occlusion` 读取实际字形包围盒 `[l, t, r, b]`。宽占比为 `(r-l)/画布宽`，高占比为 `(b-t)/画布高`，分别须为 0.35–0.65、0.30–0.60。无字成片的包围盒为空，免检文字尺寸。
