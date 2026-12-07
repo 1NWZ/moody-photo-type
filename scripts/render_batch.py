@@ -7,7 +7,7 @@ import re
 import zipfile
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageChops
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 from grade_photo import grade
 
 
@@ -65,12 +65,6 @@ def render(manifest, output):
         height = round(im.height * width / im.width)
         im = im.resize((width, height), Image.Resampling.LANCZOS)
         im, grade_info = grade(im, {**data.get('grade', {}), **item.get('grade', {})})
-        foreground = None
-        if item.get('foreground_mask'):
-            with Image.open(resolve(base, item['foreground_mask'])) as mask:
-                foreground = mask.convert('L')
-            if foreground.size != im.size:
-                raise ValueError(f'{key}: foreground mask must match the final canvas dimensions')
         size = shared_size
         while size >= round(width * 0.06):
             font = ImageFont.truetype(str(font_path), size)
@@ -82,14 +76,14 @@ def render(manifest, output):
             size -= 1
         else:
             raise ValueError(f'{key}: text does not fit; shorten caption or enlarge box')
-        prepared.append((key, im, lines, box, grade_info, crop, foreground))
+        prepared.append((key, im, lines, box, grade_info, crop))
         shared_size = min(shared_size, size)
     if output.exists():
         raise ValueError('Output directory already exists; choose a new directory to preserve prior work')
     output.mkdir(parents=True)
     (output/'graded').mkdir()
     results, thumbs = [], []
-    for key, im, lines, box, grade_info, crop, foreground in prepared:
+    for key, im, lines, box, grade_info, crop in prepared:
         im.save(output/'graded'/f'{key}.png')
         w, h = im.size
         font = ImageFont.truetype(str(font_path), shared_size)
@@ -107,18 +101,14 @@ def render(manifest, output):
             ink = text_mask.crop(ink_box)
             centered.paste(ink, (round((w-ink.width)/2), round((h-ink.height)/2)))
         centered_bounds = centered.getbbox()
-        hidden_pixels = 0
-        if foreground is not None:
-            overlap = ImageChops.multiply(centered, foreground)
-            hidden_pixels = sum(overlap.histogram()[1:])
-            centered = ImageChops.multiply(centered, ImageOps.invert(foreground))
+        # Apply the complete caption as the final layer over the graded photo.
         im = Image.composite(Image.new('RGB',im.size,'white'), im, centered)
         filename = f'{key}.jpg'
         im.save(output / filename, quality=95, subsampling=0)
         results.append({'id': key, 'file': filename, 'lines': lines, 'box': box,
                         'size': [w,h], 'font_size': shared_size, 'grade': grade_info, 'crop': crop,
                         'graded_file': f'graded/{key}.png', 'text_bounds_before_occlusion':centered_bounds,
-                        'foreground_mask_applied':foreground is not None,'occluded_text_pixels':hidden_pixels})
+                        'foreground_mask_applied':False,'occluded_text_pixels':0})
         thumb = im.copy()
         thumb.thumbnail((270,360), Image.Resampling.LANCZOS)
         thumbs.append((key, thumb))
