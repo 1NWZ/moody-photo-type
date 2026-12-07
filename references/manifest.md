@@ -23,6 +23,6 @@ EXIF 方向会规范化，输出不会复制原始 EXIF。输入应为 sRGB JPG/
 
 ## 文字叠加与尺寸验收
 
-文字直接叠在调色后的照片上，可以覆盖画面主体。配置只需提供照片路径和文案等常规字段。复用旧批次 JSON 时，移除各项中的 `foreground_mask`。
+渲染器在完成照片处理后叠加完整字形，文字始终处于画面最上层，可以覆盖主体。旧批次中的 `foreground_mask` 字段会被忽略。
 
-从 `layout.json` 的 `text_bounds_before_occlusion` 读取实际字形包围盒 `[l, t, r, b]`。宽占比为 `(r-l)/画布宽`，高占比为 `(b-t)/画布高`，分别须为 0.35–0.65、0.30–0.60。无字成片的包围盒为空，免检文字尺寸。
+从 `layout.json` 的 `text_bounds_before_occlusion` 读取实际字形包围盒 `[l, t, r, b]`。宽占比为 `(r-l)/画布宽`，高占比为 `(b-t)/画布高`，分别须为 0.35–0.65、0.30–0.60。无字成片的包围盒为空，免检文字尺寸。为兼容既有记录格式，`foreground_mask_applied` 固定为 `false`，`occluded_text_pixels` 固定为 `0`。
